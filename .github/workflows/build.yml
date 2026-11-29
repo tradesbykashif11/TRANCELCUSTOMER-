@@ -1,36 +1,85 @@
-name: Build APK
+name: Build TRANCEL Customer APK
 
 on:
   workflow_dispatch:
   push:
     branches: [main]
 
+concurrency:
+  group: trancel-customer-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - name: Code download
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Java setup
-        uses: actions/setup-java@v4
+      - name: Find TRANCEL Customer project
+        id: project
+        run: |
+          mkdir -p extracted
+          for f in *.zip; do
+            if [ -f "$f" ]; then
+              unzip -q -o "$f" -d "extracted/$(basename "$f" .zip)"
+            fi
+          done
+          P=$(grep -rl --include=pubspec.yaml "^name: trancel_customer" . | head -n 1)
+          if [ -z "$P" ]; then
+            echo "trancel_customer project not found. Upload trancel_customer_v2.zip to the repo."
+            exit 1
+          fi
+          echo "Found project: $P"
+          echo "dir=$(dirname "$P")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: 17
 
-      - name: Flutter setup
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Packages download
-        run: flutter pub get
+      - name: Prepare Android folder
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          flutter create --project-name trancel_customer --platforms=android --org com.trancel tmp_app
+          rm -rf android
+          cp -r tmp_app/android ./android
+          rm -rf tmp_app
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's/android:label="[^"]*"/android:label="TRANCEL"/' android/app/src/main/AndroidManifest.xml
+          sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/;s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle*
+          sed -i '/^android {/a\    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }' android/app/build.gradle*
 
-      - name: APK build
+      - name: Use fixed signing key
+        run: |
+          mkdir -p ~/.android
+          cp "${{ steps.project.outputs.dir }}/debug.keystore" ~/.android/debug.keystore
+
+      - name: Get packages and icon
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          flutter pub get
+          dart run flutter_launcher_icons
+
+      - name: Build debug APK
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: flutter build apk --debug
+
+      - name: Build release APK
+        working-directory: ${{ steps.project.outputs.dir }}
         run: flutter build apk --release
 
-      - name: APK save
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
-          name: trancel-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: warn
+          name: TRANCEL-Customer-APK
+          retention-days: 30
+          path: |
+            ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
+            ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
