@@ -75,6 +75,10 @@ jobs:
         working-directory: ${{ steps.project.outputs.dir }}
         run: flutter build apk --release
 
+      - name: Show APK signing key
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA1|SHA256"
+
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
@@ -84,3 +88,4 @@ jobs:
           path: |
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
+            
