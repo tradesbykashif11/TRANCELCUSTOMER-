@@ -76,10 +76,14 @@ jobs:
         run: flutter build apk --release
 
       - name: Show APK signing key
+        if: ${{ !cancelled() }}
         working-directory: ${{ steps.project.outputs.dir }}
         run: |
           AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
-          "$AS" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | grep -E "SHA-1|SHA-256"
+          for f in release debug; do
+            echo "== $f APK =="
+            "$AS" verify --print-certs build/app/outputs/flutter-apk/app-$f.apk | grep -E "SHA-1"
+          done
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
