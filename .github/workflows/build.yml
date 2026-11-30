@@ -75,6 +75,14 @@ jobs:
         working-directory: ${{ steps.project.outputs.dir }}
         run: flutter build apk --release
 
+      - name: Re-sign release APK with the fixed key
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
+          cd build/app/outputs/flutter-apk
+          "$AS" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --ks-key-alias androiddebugkey --out app-release-resigned.apk app-release.apk
+          mv app-release-resigned.apk app-release.apk
+
       - name: Show APK signing key
         if: ${{ !cancelled() }}
         working-directory: ${{ steps.project.outputs.dir }}
@@ -94,4 +102,3 @@ jobs:
           path: |
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
-            
