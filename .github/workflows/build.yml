@@ -55,6 +55,11 @@ jobs:
           sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 23/;s/minSdkVersion flutter.minSdkVersion/minSdkVersion 23/' android/app/build.gradle*
           sed -i '/^android {/a\    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }' android/app/build.gradle*
 
+      - name: Project patches (permissions etc.)
+        working-directory: ${{ steps.project.outputs.dir }}
+        run: |
+          if [ -f tool/patch_android.sh ]; then bash tool/patch_android.sh; fi
+
       - name: Use fixed signing key
         run: |
           mkdir -p ~/.android
