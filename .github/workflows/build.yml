@@ -25,13 +25,17 @@ jobs:
               unzip -q -o "$f" -d "extracted/$(basename "$f" .zip)"
             fi
           done
-          P=$(grep -rl --include=pubspec.yaml "^name: trancel_customer" . | sort -V | tail -n 1)
-          if [ -z "$P" ]; then
-            echo "trancel_customer project not found. Upload trancel_customer_v2.zip to the repo."
+          best=""
+          while IFS= read -r pf; do
+            d=$(dirname "$pf")
+            if [ -f "$d/assets/icon.png" ] && [ -f "$d/lib/main.dart" ]; then best="$d"; fi
+          done < <( (grep -rl --include=pubspec.yaml --exclude-dir=extracted "^name: trancel_customer" . | sort -V; grep -rl --include=pubspec.yaml "^name: trancel_customer" extracted | sort -V) )
+          if [ -z "$best" ]; then
+            echo "No complete trancel_customer project found (needs assets/icon.png). Upload the ZIP file, not loose files."
             exit 1
           fi
-          echo "Found project: $P"
-          echo "dir=$(dirname "$P")" >> "$GITHUB_OUTPUT"
+          echo "Found project: $best"
+          echo "dir=$best" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
         with:
@@ -89,7 +93,6 @@ jobs:
           mv app-release-resigned.apk app-release.apk
 
       - name: Show APK signing key
-        if: ${{ !cancelled() }}
         working-directory: ${{ steps.project.outputs.dir }}
         run: |
           AS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)/apksigner
