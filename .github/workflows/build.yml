@@ -107,3 +107,4 @@ jobs:
           path: |
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-release.apk
             ${{ steps.project.outputs.dir }}/build/app/outputs/flutter-apk/app-debug.apk
+            
